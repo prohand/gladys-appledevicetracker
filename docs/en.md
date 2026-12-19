@@ -284,8 +284,11 @@ The usual causes are a changed password, an account temporarily locked after
 too many attempts, or a session that needs approving again. When the cause is
 the network or an Apple outage (the container started before the network,
 Apple answering "503"), the message ends with "Next attempt in N min": the
-integration signs in again on its own after 1, 5, 15, then every 30 minutes,
-and there is nothing to do but wait. A refused password or a two-factor code is
+integration signs in again on its own after 1, 5, 15, 30, 60, then every 120
+minutes, and there is nothing to do but wait. A "503" that lasts for hours is
+usually Apple limiting the sign-ins of the account or of your network: the long
+wait between attempts is what lets that limit expire, so avoid pressing the
+buttons again and again. A refused password or a two-factor code is
 never retried automatically, to avoid getting the account locked.
 
 **Find My is not answering**: the integration keeps trying, but less and less

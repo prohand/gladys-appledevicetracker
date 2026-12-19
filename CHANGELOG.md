@@ -6,6 +6,21 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- "Send me a new two-factor code" (and "by SMS") pressed while the last sign-in had failed (Apple
+  answering 503) asked Apple's two-factor endpoints with no sign-in attempt (three HTTP 401), then
+  signed in anyway, and could say "a new code was sent" when nothing was. It now runs one sign-in
+  and shows why it failed.
+- A sign-in that keeps failing on an Apple outage logs one line per attempt instead of the same
+  error twice with its full stack.
+
+### Changed
+
+- The automatic sign-in after an outage now waits 1, 5, 15, 30, 60, then 120 minutes (was every 30
+  minutes): Apple can answer 503 for hours when it limits the sign-ins of an account or network,
+  and an attempt every 30 minutes kept that limit alive.
+
 ## [2.7.1] - 2026-11-24
 
 ### Fixed
