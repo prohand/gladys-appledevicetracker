@@ -33,6 +33,11 @@ export const DEFAULT_CONFIG = {
   // Internal key, NOT in config_schema: the iCloud session (tokens + cookies)
   // saved with `setConfig` so a restart does not ask for a new 2FA code.
   icloud_session: '',
+  // Internal key, NOT in config_schema either: where the automatic sign-in
+  // retry stands after an outage (JSON: failed attempts in a row, time of the
+  // next one, last error). Saved so a restart of the container (an update, a
+  // reboot) keeps waiting instead of calling Apple again at once.
+  signin_retry: '',
   // An optional second iCloud account. Apple lets a person belong to ONE
   // family only: someone already in another family (shared for Apple Music,
   // for instance) cannot be added to the main account's family, so their
@@ -43,6 +48,7 @@ export const DEFAULT_CONFIG = {
   apple_password_2: '',
   include_family_2: false,
   icloud_session_2: '',
+  signin_retry_2: '',
 };
 
 /** The iCloud accounts the integration can read, in priority order. */
@@ -60,18 +66,25 @@ const ACCOUNT_KEYS = {
     apple_password: 'apple_password',
     include_family: 'include_family',
     icloud_session: 'icloud_session',
+    signin_retry: 'signin_retry',
   },
   [ACCOUNT.SECOND]: {
     apple_id: 'apple_id_2',
     apple_password: 'apple_password_2',
     include_family: 'include_family_2',
     icloud_session: 'icloud_session_2',
+    signin_retry: 'signin_retry_2',
   },
 };
 
 /** The config key holding the saved iCloud session of an account. */
 export function sessionKeyOf(account) {
   return ACCOUNT_KEYS[account].icloud_session;
+}
+
+/** The config key holding the sign-in retry state of an account. */
+export function retryKeyOf(account) {
+  return ACCOUNT_KEYS[account].signin_retry;
 }
 
 /**
@@ -90,6 +103,7 @@ export function accountConfig(config, account) {
     apple_password: config[keys.apple_password],
     include_family: config[keys.include_family],
     icloud_session: config[keys.icloud_session],
+    signin_retry: config[keys.signin_retry],
   };
 }
 
@@ -187,11 +201,13 @@ export function normalizeConfig(raw = {}) {
     // A checkbox arrives as a boolean; anything but an explicit false is true.
     include_family: raw.include_family !== false,
     icloud_session: String(raw.icloud_session ?? ''),
+    signin_retry: String(raw.signin_retry ?? ''),
     apple_id_2: String(raw.apple_id_2 ?? '').trim(),
     apple_password_2: String(raw.apple_password_2 ?? ''),
     // Off unless explicitly ticked (see DEFAULT_CONFIG).
     include_family_2: raw.include_family_2 === true,
     icloud_session_2: String(raw.icloud_session_2 ?? ''),
+    signin_retry_2: String(raw.signin_retry_2 ?? ''),
   };
 }
 

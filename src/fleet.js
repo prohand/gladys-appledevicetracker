@@ -21,7 +21,7 @@
 // -----------------------------------------------------------------------------
 
 import { createLogger } from '@gladysassistant/integration-sdk';
-import { ACCOUNT, ACCOUNTS, sessionKeyOf } from './config.js';
+import { ACCOUNT, ACCOUNTS, retryKeyOf, sessionKeyOf } from './config.js';
 import { buildDiscoveredDevices } from './devices/index.js';
 import { AppleDeviceTracker, TRACKER_STATUS } from './tracker.js';
 
@@ -43,6 +43,7 @@ export class TrackerFleet {
       const tracker = new AppleDeviceTracker(gladys, {
         ...deps,
         sessionKey: sessionKeyOf(account),
+        retryKey: retryKeyOf(account),
         fleet: this,
         logger: createLogger({ name: account === ACCOUNT.MAIN ? 'tracker' : `tracker:${account}` }),
       });

@@ -6,6 +6,14 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The automatic sign-in retry after an outage is saved in the Gladys config (`signin_retry`,
+  `signin_retry_2`, outside the configuration screen): a restart of the container (an update, a
+  reboot) keeps waiting for the attempt that was due, and the delays go on instead of starting again
+  from 1 min. "Test the iCloud connection" and the code buttons still sign in at once. A state older
+  than a day is forgotten.
+
 ## [2.7.3] - 2026-12-19
 
 ### Fixed

@@ -15,6 +15,7 @@ import { createLogger } from '@gladysassistant/integration-sdk';
 import {
   AuthenticationError,
   ICloudClient,
+  ICloudUnavailableError,
   LOGIN_STATUS,
   SessionExpiredError,
 } from './icloud/client.js';
@@ -87,6 +88,12 @@ const FIRST_POLL_COVERS_CREATION_MS = 60_000;
 // (48 sign-ins) does nothing to lift that limit.
 const START_RETRY_DELAYS_MS = [1, 5, 15, 30, 60, 120].map((minutes) => minutes * 60 * 1000);
 
+// The retry state is saved in the Gladys config, so a restart of the container
+// (an update, a reboot) neither calls Apple at once nor starts the delays again
+// from 1 min. A state older than this is forgotten: a day later, the next
+// failure is a new outage.
+const START_RETRY_MEMORY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * May a failed sign-in be retried later without the user doing anything?
  *
@@ -142,6 +149,7 @@ export class AppleDeviceTracker {
     this.gladys = gladys;
     /** The config key the iCloud session of this account is saved under. */
     this.sessionKey = deps.sessionKey ?? 'icloud_session';
+    this.retryKey = deps.retryKey ?? 'signin_retry';
     /**
      * The trackers of the other accounts, when there are several: the catalog,
      * the device ownership and the "devices at home" count span all of them.
@@ -202,6 +210,16 @@ export class AppleDeviceTracker {
     this.startRetries = 0;
     /** Delay of the retry scheduled by the last failed start(), in ms (null: none). */
     this.startRetryDelay = null;
+    /** When the next automatic sign-in is due (epoch ms, null: none). */
+    this.nextStartAttemptAt = null;
+    /** Why the last startup sign-in failed, shown while waiting for the next one. */
+    this.lastStartError = null;
+    /** The saved retry state was read (once per process: see restoreStartRetry). */
+    this.startRetryRestored = false;
+    /** The retry timer fired: the start() it runs is the attempt that was due. */
+    this.startRetryDue = false;
+    /** A non-empty retry state is saved in the Gladys config. */
+    this.startRetrySaved = false;
     /** Handle of the integration's own refresh loop (see startPolling). */
     this.pollTimer = null;
     /** Signature of the device list, to re-publish only when it changes. */
@@ -227,9 +245,30 @@ export class AppleDeviceTracker {
     }
   }
 
-  /** Sign in to iCloud, then publish the devices when it worked. */
-  async start(config) {
+  /**
+   * Sign in to iCloud, then publish the devices when it worked.
+   *
+   * @param {object} config the config of this account
+   * @param {{ manual?: boolean }} [options] `manual`: the user pressed a button
+   *   and expects a sign-in now. Otherwise (startup, Gladys reconnected), a
+   *   sign-in still waiting after an outage keeps waiting: restarting the
+   *   container must not be one more attempt at Apple.
+   */
+  async start(config, { manual = false } = {}) {
     this.config = config;
+    this.restoreStartRetry(config);
+    const due = manual || this.startRetryDue;
+    this.startRetryDue = false;
+    const wait = (this.nextStartAttemptAt ?? 0) - this.now();
+    if (!due && wait > 0) {
+      const reason = this.lastStartError ?? 'iCloud sign-in is unavailable';
+      this.armStartRetry(wait);
+      this.logger.warn(
+        `Signing in to iCloud failed before (${reason}): ` +
+          `next attempt in ${this.startRetryMinutes} min`,
+      );
+      throw new ICloudUnavailableError(reason);
+    }
     // This start IS the attempt a pending retry was waiting for.
     this.cancelStartRetry();
 
@@ -254,11 +293,11 @@ export class AppleDeviceTracker {
       result = await this.client.login();
     } catch (err) {
       if (isTransientSignInFailure(err)) {
-        this.scheduleStartRetry(err);
+        await this.scheduleStartRetry(err);
       }
       throw err;
     }
-    this.startRetries = 0;
+    await this.clearStartRetry();
     if (result === LOGIN_STATUS.TWO_FACTOR_REQUIRED) {
       await this.setStatus(TRACKER_STATUS.TWO_FACTOR_REQUIRED);
       return this.status;
@@ -286,15 +325,23 @@ export class AppleDeviceTracker {
    *
    * @param {Error} err why the sign-in failed, for the logs
    */
-  scheduleStartRetry(err) {
-    this.cancelStartRetry();
+  async scheduleStartRetry(err) {
     const delay =
       START_RETRY_DELAYS_MS[Math.min(this.startRetries, START_RETRY_DELAYS_MS.length - 1)];
     this.startRetries += 1;
-    this.startRetryDelay = delay;
+    this.nextStartAttemptAt = this.now() + delay;
+    this.lastStartError = err.message;
+    this.armStartRetry(delay);
     this.logger.warn(
       `Signing in to iCloud failed (${err.message}): next attempt in ${delay / 60000} min`,
     );
+    await this.saveStartRetry();
+  }
+
+  /** Arm the retry timer, replacing any pending one. */
+  armStartRetry(delay) {
+    this.cancelStartRetry();
+    this.startRetryDelay = delay;
     this.startRetryTimer = this.setTimeout(() => this.runStartRetry(), delay);
     // A timer must never be the reason the process stays alive.
     this.startRetryTimer?.unref?.();
@@ -304,11 +351,86 @@ export class AppleDeviceTracker {
   async runStartRetry() {
     this.startRetryTimer = null;
     this.startRetryDelay = null;
+    this.startRetryDue = true;
     try {
       await (this.onStartRetry ? this.onStartRetry() : this.start(this.config));
     } catch (err) {
       // start() has already scheduled the next attempt when it is worth one.
       this.logger.error('Signing in to iCloud failed again', err);
+    } finally {
+      // Not consumed when the initialization did not reach start() (account
+      // already signed in, credentials emptied): it must not let a later
+      // start skip its wait.
+      this.startRetryDue = false;
+    }
+  }
+
+  /**
+   * Pick up the retry state a previous run of the container saved, once: after
+   * that, the state in memory is the reference.
+   */
+  restoreStartRetry(config) {
+    if (this.startRetryRestored) {
+      return;
+    }
+    this.startRetryRestored = true;
+    // Even unusable (expired, unreadable), it is erased by the next success.
+    this.startRetrySaved = Boolean(config.signin_retry);
+    let saved;
+    try {
+      saved = config.signin_retry ? JSON.parse(config.signin_retry) : null;
+    } catch {
+      saved = null;
+    }
+    const failures = Number(saved?.failures);
+    const nextAttemptAt = Number(saved?.nextAttemptAt);
+    if (
+      !Number.isInteger(failures) ||
+      failures < 1 ||
+      !Number.isFinite(nextAttemptAt) ||
+      this.now() - nextAttemptAt > START_RETRY_MEMORY_MS
+    ) {
+      return;
+    }
+    // Never wait longer than the longest delay: a clock that jumped back must
+    // not leave the integration asleep for days.
+    const longest = START_RETRY_DELAYS_MS.at(-1);
+    this.startRetries = failures;
+    this.nextStartAttemptAt = Math.min(nextAttemptAt, this.now() + longest);
+    this.lastStartError = typeof saved.error === 'string' ? saved.error : null;
+  }
+
+  /** Save the retry state in the Gladys config; never rejects. */
+  async saveStartRetry() {
+    const serialized = this.nextStartAttemptAt
+      ? JSON.stringify({
+          failures: this.startRetries,
+          nextAttemptAt: this.nextStartAttemptAt,
+          error: this.lastStartError,
+        })
+      : '';
+    // The config object is NOT updated: the saved state is only read once per
+    // process (restoreStartRetry), and the object can be shared.
+    this.startRetrySaved = serialized !== '';
+    try {
+      await this.gladys.setConfig({ [this.retryKey]: serialized });
+    } catch (err) {
+      this.logger.warn(`Could not save the sign-in retry state: ${err.message}`);
+    }
+  }
+
+  /** A sign-in worked, or the session is forgotten: no retry is pending any more. */
+  async clearStartRetry() {
+    // A session forgotten before the first start() has not read the saved
+    // state yet: it must be erased too, or the next start would wait for it.
+    const unread = !this.startRetryRestored && Boolean(this.config?.signin_retry);
+    const hadState = this.startRetries > 0 || this.nextStartAttemptAt !== null;
+    this.startRetryRestored = true;
+    this.startRetries = 0;
+    this.nextStartAttemptAt = null;
+    this.lastStartError = null;
+    if (unread || hadState || this.startRetrySaved) {
+      await this.saveStartRetry();
     }
   }
 
@@ -323,7 +445,10 @@ export class AppleDeviceTracker {
 
   /** Minutes until the next automatic sign-in attempt, or null when none is due. */
   get startRetryMinutes() {
-    return this.startRetryTimer && this.startRetryDelay ? this.startRetryDelay / 60000 : null;
+    // Rounded up: a wait resumed after a restart is not a whole number of minutes.
+    return this.startRetryTimer && this.startRetryDelay
+      ? Math.ceil(this.startRetryDelay / 60000)
+      : null;
   }
 
   /** Stop every timer of the tracker (shutdown). */
@@ -487,7 +612,7 @@ export class AppleDeviceTracker {
   async forgetSession() {
     this.stopPolling();
     this.cancelStartRetry();
-    this.startRetries = 0;
+    await this.clearStartRetry();
     if (this.client) {
       await this.client.forgetSession();
     }

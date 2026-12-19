@@ -314,7 +314,9 @@ die Meldung mit „Nächster Versuch in N Min.“: Die Integration meldet sich n
 nur warten. Ein „503“, das stundenlang anhält, bedeutet meist, dass Apple die
 Anmeldungen des Accounts oder deines Netzwerks begrenzt: Die lange Pause
 zwischen den Versuchen lässt diese Grenze ablaufen, drücke die Schaltflächen
-also nicht immer wieder. Ein abgelehntes Passwort oder ein Zwei-Faktor-Code wird nie
+also nicht immer wieder. Auch ein Neustart des Containers (ein Update, ein
+Reboot) wartet weiter: Er ist kein zusätzlicher Versuch bei Apple. Die Aktion
+**iCloud-Verbindung testen** meldet sich trotzdem sofort an. Ein abgelehntes Passwort oder ein Zwei-Faktor-Code wird nie
 automatisch erneut versucht, damit der Account nicht gesperrt wird.
 
 **„Wo ist?“ antwortet nicht**: Die Integration versucht es weiter, aber immer

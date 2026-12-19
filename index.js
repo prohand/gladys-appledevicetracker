@@ -393,8 +393,10 @@ async function resolveConfig(raw) {
  *
  * @param {string} account one of ACCOUNT
  * @param {object} previous the config in force before this initialization
+ * @param {{ manual?: boolean }} options `manual`: a button pressed by the user,
+ *   who expects a sign-in now even while an automatic retry is pending
  */
-async function initializeAccount(account, previous) {
+async function initializeAccount(account, previous, { manual }) {
   const tracker = fleet.tracker(account);
   const own = accountConfig(config, account);
 
@@ -432,7 +434,7 @@ async function initializeAccount(account, previous) {
   }
 
   try {
-    const status = await tracker.start(own);
+    const status = await tracker.start(own, { manual });
     if (status === TRACKER_STATUS.TWO_FACTOR_REQUIRED) {
       logger.info(`Two-factor code required (${account} account)`);
       problems[account] = twoFactorMessage(tracker.twoFactorTarget, tracker.twoFactorError);
@@ -460,8 +462,12 @@ async function initializeAccount(account, previous) {
   }
 }
 
-/** Sign in to every iCloud account and publish what Find My reports. */
-async function initialize() {
+/**
+ * Sign in to every iCloud account and publish what Find My reports.
+ *
+ * @param {{ manual?: boolean }} [options] see initializeAccount
+ */
+async function initialize({ manual = false } = {}) {
   const previous = config;
   config = await resolveConfig(await prefillHomeCoordinates(await gladys.getConfig()));
   updateTrackerConfigs();
@@ -471,7 +477,7 @@ async function initialize() {
   // when the main one has read Find My first. The status is shown after each
   // account, so a slow second sign-in does not hold back the first one's.
   for (const account of ACCOUNTS) {
-    await initializeAccount(account, previous);
+    await initializeAccount(account, previous, { manual });
     await reportStatus();
   }
 }
@@ -610,7 +616,7 @@ async function connectedWithoutCode(account, tracker) {
  * @returns {Promise<boolean>} true when the account got connected without a code
  */
 async function signInForCode(account, tracker) {
-  await initialize();
+  await initialize({ manual: true });
   if (tracker.isConnected()) {
     return true;
   }
@@ -721,7 +727,7 @@ gladys.onAction('check_connection', async () => {
   if (accounts.some((account) => !fleet.tracker(account).isConnected())) {
     // An account not connected yet (or session lost): try a full sign-in from
     // the action. The accounts still signed in are just refreshed by it.
-    await initialize();
+    await initialize({ manual: true });
   } else {
     await fleet.refresh({ force: true });
   }

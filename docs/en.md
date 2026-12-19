@@ -288,7 +288,9 @@ integration signs in again on its own after 1, 5, 15, 30, 60, then every 120
 minutes, and there is nothing to do but wait. A "503" that lasts for hours is
 usually Apple limiting the sign-ins of the account or of your network: the long
 wait between attempts is what lets that limit expire, so avoid pressing the
-buttons again and again. A refused password or a two-factor code is
+buttons again and again. A restart of the container (an update, a reboot) keeps
+waiting too: it is not one more attempt at Apple. The **Test the iCloud
+connection** action still signs in at once. A refused password or a two-factor code is
 never retried automatically, to avoid getting the account locked.
 
 **Find My is not answering**: the integration keeps trying, but less and less

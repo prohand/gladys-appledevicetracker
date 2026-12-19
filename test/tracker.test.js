@@ -1282,10 +1282,112 @@ test('a poll before the sign-in neither warns nor uses up the catch-up', async (
 
   // Apple answers again: the first poll after the sign-in is still the catch-up.
   client.login = login;
-  await tracker.start(CONFIG);
+  await timers.scheduled.at(-1).fn();
+  assert.equal(tracker.status, TRACKER_STATUS.CONNECTED);
   const firstBatch = gladys.published.length;
   await tracker.pollDevice(externalId);
   const republished = gladys.published.slice(firstBatch).map((s) => s.featureExternalId);
   assert.ok(republished.some((id) => id.endsWith(':presence')));
+  tracker.stop();
+});
+
+/** A tracker whose sign-in keeps failing on Apple's 503, as after a restart. */
+function createFailingTracker({ saved, startTime } = {}) {
+  const timers = createFakeTimers();
+  const setup = createTracker({ timers: timers.deps, startTime });
+  setup.client.login = async () => {
+    setup.client.calls.login = (setup.client.calls.login ?? 0) + 1;
+    throw new ICloudUnavailableError('iCloud sign-in is unavailable: HTTP 503');
+  };
+  const config = { ...CONFIG, signin_retry: saved ?? '' };
+  return { ...setup, timers, config };
+}
+
+test('a failed sign-in saves where the retry stands, and a success erases it', async () => {
+  const { gladys, client, tracker, timers, config } = createFailingTracker();
+  await assert.rejects(() => tracker.start(config));
+
+  const saved = JSON.parse(gladys.configs.at(-1).signin_retry);
+  assert.equal(saved.failures, 1);
+  assert.equal(saved.nextAttemptAt, 1_000_000 + 60_000);
+  assert.match(saved.error, /HTTP 503/);
+
+  client.login = async () => LOGIN_STATUS.CONNECTED;
+  await timers.scheduled.at(-1).fn();
+  assert.equal(tracker.status, TRACKER_STATUS.CONNECTED);
+  assert.deepEqual(gladys.configs.at(-1), { signin_retry: '' });
+  tracker.stop();
+});
+
+test('after a restart, a pending retry keeps waiting and its delays go on', async () => {
+  // The previous run failed twice; its next attempt was due 3 min from now.
+  const saved = JSON.stringify({
+    failures: 2,
+    nextAttemptAt: 1_000_000 + 3 * 60_000,
+    error: 'iCloud sign-in is unavailable: HTTP 503',
+  });
+  const { client, tracker, timers, config } = createFailingTracker({ saved });
+
+  await assert.rejects(() => tracker.start(config), ICloudUnavailableError);
+  assert.equal(client.calls.login ?? 0, 0, 'the restart is not one more attempt at Apple');
+  assert.equal(tracker.startRetryMinutes, 3);
+  assert.equal(timers.scheduled.at(-1).delay, 3 * 60_000);
+
+  // Gladys reconnecting meanwhile does not call Apple either.
+  await assert.rejects(() => tracker.start(config));
+  assert.equal(client.calls.login ?? 0, 0);
+
+  // The due attempt fails: the third delay follows, not 1 min again.
+  await timers.scheduled.at(-1).fn();
+  assert.equal(client.calls.login, 1);
+  assert.equal(timers.scheduled.at(-1).delay, 15 * 60_000);
+  tracker.stop();
+});
+
+test('a button signs in at once, even while a retry is pending', async () => {
+  const saved = JSON.stringify({ failures: 4, nextAttemptAt: 1_000_000 + 30 * 60_000 });
+  const { client, tracker, config } = createFailingTracker({ saved });
+
+  await assert.rejects(() => tracker.start(config, { manual: true }));
+  assert.equal(client.calls.login, 1);
+  tracker.stop();
+});
+
+test('a saved retry state too old, unreadable or far ahead is not trusted', async () => {
+  const old = createFailingTracker({
+    saved: JSON.stringify({ failures: 5, nextAttemptAt: 1_000_000 }),
+    startTime: 1_000_000 + 25 * 60 * 60_000,
+  });
+  await assert.rejects(() => old.tracker.start(old.config));
+  assert.equal(old.client.calls.login, 1, 'a day later, it is a new outage');
+  assert.equal(old.timers.scheduled.at(-1).delay, 60_000);
+  old.tracker.stop();
+
+  const broken = createFailingTracker({ saved: 'not json' });
+  await assert.rejects(() => broken.tracker.start(broken.config));
+  assert.equal(broken.client.calls.login, 1);
+  broken.tracker.stop();
+
+  // A clock that went back must not leave the integration asleep for days.
+  const ahead = createFailingTracker({
+    saved: JSON.stringify({ failures: 6, nextAttemptAt: 1_000_000 + 10 * 24 * 60 * 60_000 }),
+  });
+  await assert.rejects(() => ahead.tracker.start(ahead.config));
+  assert.equal(ahead.client.calls.login ?? 0, 0);
+  assert.equal(ahead.tracker.startRetryMinutes, 120);
+  ahead.tracker.stop();
+});
+
+test('forgetting the session erases a retry state not read yet', async () => {
+  const saved = JSON.stringify({ failures: 3, nextAttemptAt: 1_000_000 + 30 * 60_000 });
+  const { gladys, client, tracker, config } = createFailingTracker({ saved });
+  tracker.updateConfig(config);
+
+  await tracker.forgetSession();
+  assert.deepEqual(gladys.configs.at(-1), { signin_retry: '' });
+
+  // The new credentials are tried at once, from the first delay.
+  await assert.rejects(() => tracker.start(config));
+  assert.equal(client.calls.login, 1);
   tracker.stop();
 });

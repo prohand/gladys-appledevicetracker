@@ -67,7 +67,10 @@ src/widgets.js           dashboard widgets
   the Configuration screen instead of freezing silently. At most one forced sign-in per 15 min
   (account lock risk), and failed refreshes back off exponentially.
 - **A startup sign-in that fails on an outage** (network, Apple 5xx = `ICloudUnavailableError`)
-  is retried by the tracker (1, 5, 15, 30 min); refused credentials and 2FA never are.
+  is retried by the tracker (1, 5, 15, 30, 60, 120 min); refused credentials and 2FA never are.
+  The retry state is saved in the config (`signin_retry` / `signin_retry_2`, outside
+  `config_schema`) so a restart waits for the due attempt; the buttons pass `manual` and sign in
+  at once.
 - **Polling**: devices carry `should_poll: true` (a core before 5.3 never polls without it; 5.3
   sets it from `poll_frequency`, the flag stays explicit) and the slowest
   Gladys tick not above the configured interval (Gladys only accepts 1 s–60 s in ms, any other

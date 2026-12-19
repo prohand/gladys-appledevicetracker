@@ -7,6 +7,7 @@ import {
   accountConfig,
   hasSecondAccount,
   sameAppleIdTwice,
+  retryKeyOf,
   sessionKeyOf,
   gladysPollFrequency,
   hasCredentials,
@@ -156,6 +157,13 @@ test('accountConfig hands each account its own credentials, family flag and sess
   assert.equal(hasCredentials(second), true);
   assert.equal(sessionKeyOf(ACCOUNT.MAIN), 'icloud_session');
   assert.equal(sessionKeyOf(ACCOUNT.SECOND), 'icloud_session_2');
+  assert.equal(retryKeyOf(ACCOUNT.MAIN), 'signin_retry');
+  assert.equal(retryKeyOf(ACCOUNT.SECOND), 'signin_retry_2');
+  assert.equal(
+    accountConfig(normalizeConfig({ signin_retry_2: '{"failures":1}' }), ACCOUNT.SECOND)
+      .signin_retry,
+    '{"failures":1}',
+  );
 });
 
 test('a change of the second account is told apart from one of the main account', () => {
@@ -176,6 +184,7 @@ test('a change of the second account is told apart from one of the main account'
     false,
   );
   assert.equal(sameSettings(after, { ...after, icloud_session_2: '{}' }), true);
+  assert.equal(sameSettings(after, { ...after, signin_retry: '{}' }), true);
   assert.equal(sameSettings(after, { ...after, include_family_2: true }), false);
 });
 
