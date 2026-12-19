@@ -546,6 +546,14 @@ export class AppleDeviceTracker {
       this.logger.debug(`Device ${externalId} already got its values from its first poll`);
       return;
     }
+    if (!this.isConnected() && !this.findByExternalId(externalId)) {
+      // Not signed in yet (Apple down, a code awaited): the list is empty
+      // because nothing was read, not because the device left Find My. No
+      // warning on every first poll, and the catch-up stays due: the next poll
+      // after the sign-in publishes the device.
+      this.logger.debug(`Device ${externalId} waits for the iCloud sign-in`);
+      return;
+    }
     this.polledDevices.add(externalId);
 
     let device = this.findByExternalId(externalId);
