@@ -144,9 +144,9 @@ test('the credentials field is a secret, never a plain string', () => {
   assert.equal(password.required, true);
 });
 
-test('the iCloud session is an internal key, kept out of the config_schema', () => {
+test('the iCloud sessions and retry states are internal keys, kept out of the config_schema', () => {
   const keys = manifest.config_schema.map((f) => f.key);
-  for (const key of ['icloud_session', 'icloud_session_2']) {
+  for (const key of ['icloud_session', 'icloud_session_2', 'signin_retry', 'signin_retry_2']) {
     assert.ok(!keys.includes(key), 'the session must never be shown in the UI');
     assert.ok(key in DEFAULT_CONFIG);
   }
