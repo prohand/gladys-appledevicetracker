@@ -6,6 +6,8 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.4] - 2026-12-19
+
 ### Changed
 
 - The automatic sign-in retry after an outage is saved in the Gladys config (`signin_retry`,
@@ -284,7 +286,8 @@ First public release.
 - Publish the values of a device as soon as it is created
 - Publish the location features again, and refresh on time
 
-[Unreleased]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.3...HEAD
+[Unreleased]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.4...HEAD
+[2.7.4]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.3...v2.7.4
 [2.7.3]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.2...v2.7.3
 [2.7.2]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.1...v2.7.2
 [2.7.1]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.0...v2.7.1
