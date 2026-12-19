@@ -447,8 +447,16 @@ async function initializeAccount(account, previous) {
   } catch (err) {
     // An outage (network not up yet, Apple 503) is retried by the tracker on
     // its own: say when, so the user knows there is nothing to do but wait.
-    problems[account] = connectionFailedMessage(err, tracker.startRetryMinutes);
-    logger.error(aboutAccount(account, problems[account]).en, err);
+    const retryMinutes = tracker.startRetryMinutes;
+    problems[account] = connectionFailedMessage(err, retryMinutes);
+    if (retryMinutes) {
+      // The tracker has just logged it and armed the retry: one line is enough,
+      // the stack of an Apple outage repeated every attempt only buries the
+      // rest of the log.
+      logger.warn(aboutAccount(account, problems[account]).en);
+    } else {
+      logger.error(aboutAccount(account, problems[account]).en, err);
+    }
   }
 }
 
@@ -592,21 +600,39 @@ async function connectedWithoutCode(account, tracker) {
   });
 }
 
+/**
+ * The sign-in a "send me a code" action runs when no sign-in attempt is waiting
+ * for a code: a fresh start of the container, or a last sign-in that failed
+ * (Apple answering 503). A new attempt asks Apple for the code on its own.
+ * Asking the two-factor endpoints without one only got three 401s from Apple,
+ * then the same sign-in anyway, and "a new code was sent" while nothing was.
+ *
+ * @returns {Promise<boolean>} true when the account got connected without a code
+ */
+async function signInForCode(account, tracker) {
+  await initialize();
+  if (tracker.isConnected()) {
+    return true;
+  }
+  if (tracker.status !== TRACKER_STATUS.TWO_FACTOR_REQUIRED) {
+    throw new Error(aboutAccount(account, problems[account] ?? MESSAGES.missingCredentials).en);
+  }
+  return false;
+}
+
 // Nothing received? Apple only pushes the code when it is asked to: this button
 // asks again (and falls back to an SMS for an account with no trusted device).
 gladys.onAction('resend_2fa_code', async (fields = {}) => {
   const account = accountAskingForCode(fields.account);
   const tracker = fleet.tracker(account);
 
-  if (tracker.hasClient()) {
+  if (tracker.status === TRACKER_STATUS.TWO_FACTOR_REQUIRED) {
     await tracker.requestSecurityCode();
     if (tracker.isConnected()) {
       return connectedWithoutCode(account, tracker);
     }
-  } else {
-    // No sign-in attempt yet (fresh start of the container): signing in asks
-    // Apple for a code on its own.
-    await initialize();
+  } else if (await signInForCode(account, tracker)) {
+    return connectedWithoutCode(account, tracker);
   }
 
   const target = tracker.twoFactorTarget;
@@ -625,10 +651,13 @@ gladys.onAction('resend_2fa_code', async (fields = {}) => {
 gladys.onAction('send_2fa_code_by_sms', async (fields = {}) => {
   const account = accountAskingForCode(fields.account);
   const tracker = fleet.tracker(account);
-  if (!tracker.hasClient()) {
-    // No sign-in attempt yet (fresh start of the container): sign in first, so
-    // Apple has a session to attach the SMS to.
-    await initialize();
+  // Sign in first when no attempt is waiting for a code, so Apple has a
+  // session to attach the SMS to.
+  if (
+    tracker.status !== TRACKER_STATUS.TWO_FACTOR_REQUIRED &&
+    (await signInForCode(account, tracker))
+  ) {
+    return connectedWithoutCode(account, tracker);
   }
 
   const target = await tracker.requestSecurityCode({ preferSms: true });

@@ -302,8 +302,11 @@ cuenta bloqueada temporalmente tras demasiados intentos o una sesión que hay
 que volver a aprobar. Cuando la causa es la red o una caída de Apple (el
 contenedor arrancó antes que la red, Apple responde "503"), el mensaje termina
 con "Próximo intento en N min": la integración vuelve a iniciar sesión por sí
-sola al cabo de 1, 5, 15 y después cada 30 minutos, y no hay nada que hacer
-salvo esperar. Una contraseña rechazada o un código de doble factor nunca se
+sola al cabo de 1, 5, 15, 30, 60 y después cada 120 minutos, y no hay nada que
+hacer salvo esperar. Un "503" que dura horas suele ser Apple limitando los
+inicios de sesión de la cuenta o de su red: la larga espera entre intentos es lo
+que deja que ese límite caduque, así que evite pulsar los botones una y otra
+vez. Una contraseña rechazada o un código de doble factor nunca se
 reintentan automáticamente, para evitar que se bloquee la cuenta.
 
 **Buscar no responde**: la integración sigue intentándolo, pero cada vez con

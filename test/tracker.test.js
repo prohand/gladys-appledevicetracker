@@ -1121,7 +1121,7 @@ test('a sign-in that fails on the network at startup recovers on its own', async
   tracker.stop();
 });
 
-test('the startup retry waits 1, 5, 15 then 30 min, and stays at 30', async () => {
+test('the startup retry waits 1, 5, 15, 30, 60 then 120 min, and stays at 120', async () => {
   const timers = createFakeTimers();
   const { client, tracker } = createTracker({ timers: timers.deps });
   client.login = async () => {
@@ -1129,12 +1129,12 @@ test('the startup retry waits 1, 5, 15 then 30 min, and stays at 30', async () =
   };
 
   await assert.rejects(() => tracker.start(CONFIG));
-  for (let attempt = 0; attempt < 4; attempt += 1) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
     await timers.scheduled.at(-1).fn();
   }
   assert.deepEqual(
     timers.scheduled.map((timer) => timer.delay / 60_000),
-    [1, 5, 15, 30, 30],
+    [1, 5, 15, 30, 60, 120, 120],
   );
 });
 
