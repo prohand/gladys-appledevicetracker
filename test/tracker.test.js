@@ -93,6 +93,7 @@ function createTracker(options = {}) {
     now: () => clock,
     onHealth: async (code, error) => health.push({ code, error }),
     ...(options.timers ?? {}),
+    ...(options.logger ? { logger: options.logger } : {}),
   });
   return { gladys, client, tracker, health, advance: (ms) => (clock += ms) };
 }
@@ -1253,4 +1254,38 @@ test('a ring refused while a code is awaited does not ask Apple for another one'
   await assert.rejects(() => tracker.ring(deviceExternalId(gladys, 'A')), SessionExpiredError);
   assert.equal(client.calls.login, logins);
   tracker.stopPolling();
+});
+
+test('a poll before the sign-in neither warns nor uses up the catch-up', async () => {
+  const warnings = [];
+  const logger = { debug() {}, info() {}, warn: (message) => warnings.push(message), error() {} };
+  const timers = createFakeTimers();
+  const { gladys, client, tracker } = createTracker({
+    devices: [fakeFindMyDevice()],
+    timers: timers.deps,
+    logger,
+  });
+  const login = client.login;
+  client.login = async () => {
+    throw new ICloudUnavailableError('iCloud sign-in is unavailable: HTTP 503');
+  };
+  await assert.rejects(() => tracker.start(CONFIG));
+  const externalId = deviceExternalId(gladys, fakeFindMyDevice().id);
+
+  // Gladys polls the devices it knows while Apple answers 503.
+  await tracker.pollDevice(externalId);
+  assert.deepEqual(
+    warnings.filter((message) => message.includes('not in the Find My list')),
+    [],
+    'an empty list before any sign-in says nothing about the device',
+  );
+
+  // Apple answers again: the first poll after the sign-in is still the catch-up.
+  client.login = login;
+  await tracker.start(CONFIG);
+  const firstBatch = gladys.published.length;
+  await tracker.pollDevice(externalId);
+  const republished = gladys.published.slice(firstBatch).map((s) => s.featureExternalId);
+  assert.ok(republished.some((id) => id.endsWith(':presence')));
+  tracker.stop();
 });

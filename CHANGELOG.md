@@ -6,6 +6,14 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- While the sign-in fails (Apple answering 503, a code awaited), each poll of a device no longer
+  logs "is not in the Find My list": nothing was read yet. The device is still published by its
+  first poll once signed in.
+- The Configuration buttons that sign in ("Test the iCloud connection", the two code buttons) are
+  logged, so an attempt they start can be told apart from an automatic one.
+
 ## [2.7.2] - 2026-12-19
 
 ### Fixed

@@ -623,6 +623,7 @@ async function signInForCode(account, tracker) {
 // Nothing received? Apple only pushes the code when it is asked to: this button
 // asks again (and falls back to an SMS for an account with no trusted device).
 gladys.onAction('resend_2fa_code', async (fields = {}) => {
+  logger.info('Action <- resend_2fa_code');
   const account = accountAskingForCode(fields.account);
   const tracker = fleet.tracker(account);
 
@@ -649,6 +650,7 @@ gladys.onAction('resend_2fa_code', async (fields = {}) => {
 // online, a notification the user cannot see): this button asks Apple for an
 // SMS on a trusted phone number instead.
 gladys.onAction('send_2fa_code_by_sms', async (fields = {}) => {
+  logger.info('Action <- send_2fa_code_by_sms');
   const account = accountAskingForCode(fields.account);
   const tracker = fleet.tracker(account);
   // Sign in first when no attempt is waiting for a code, so Apple has a
@@ -714,6 +716,7 @@ gladys.onAction('refresh_home_location', async () => {
 });
 
 gladys.onAction('check_connection', async () => {
+  logger.info('Action <- check_connection');
   const accounts = activeAccounts();
   if (accounts.some((account) => !fleet.tracker(account).isConnected())) {
     // An account not connected yet (or session lost): try a full sign-in from
