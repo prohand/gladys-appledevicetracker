@@ -6,6 +6,8 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.6] - 2026-12-21
+
 ### Fixed
 
 - A sign-in that Apple refuses with **code -900007** (the bot check of its sign-in page, asked for
@@ -303,7 +305,8 @@ First public release.
 - Publish the values of a device as soon as it is created
 - Publish the location features again, and refresh on time
 
-[Unreleased]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.5...HEAD
+[Unreleased]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.6...HEAD
+[2.7.6]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.5...v2.7.6
 [2.7.5]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.4...v2.7.5
 [2.7.4]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.3...v2.7.4
 [2.7.3]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.2...v2.7.3
