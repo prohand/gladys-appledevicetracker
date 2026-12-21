@@ -6,6 +6,13 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Signing in to iCloud failed with "HTTP 503" for days**: Apple now refuses a sign-in request
+  that does not name its frame (`X-Apple-Frame-Id`, sent by icloud.com) and answers 503 from any
+  network, which read as an Apple outage or a blocked IP. The header is now sent with every sign-in
+  request.
+
 ## [2.7.4] - 2026-12-19
 
 ### Changed

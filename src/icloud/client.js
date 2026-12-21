@@ -357,6 +357,12 @@ export class ICloudClient {
       'X-Apple-OAuth-Response-Mode': 'web_message',
       'X-Apple-OAuth-Response-Type': 'code',
       'X-Apple-OAuth-State': this.clientId,
+      // The id of the sign-in frame of icloud.com, the same value as the state
+      // above. Since December 2026 Apple answers `503 Service Temporarily
+      // Unavailable` to a `signin/init` without it, from any network and for
+      // days: it read as an outage, or as a blocked IP, while Apple was simply
+      // refusing the request. With it, the same request gets its 200.
+      'X-Apple-Frame-Id': this.clientId,
       ...(this.sessionId ? { 'X-Apple-ID-Session-Id': this.sessionId } : {}),
       ...(this.scnt ? { scnt: this.scnt } : {}),
     };

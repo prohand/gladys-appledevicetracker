@@ -120,6 +120,22 @@ test('the sign-in sends a 2048-bit public key and the two Apple SRP protocols', 
   assert.equal(init.headers['X-Apple-Widget-Key'].length, 64);
 });
 
+test('every sign-in request names its frame, as icloud.com does', async () => {
+  const { client, apple } = createClient({
+    '/signin/init': SIGNIN_INIT,
+    '/signin/complete': { status: 409 },
+    ...TRUSTED_DEVICE_ROUTES,
+  });
+
+  await client.login();
+
+  // Without this header Apple answers 503 to signin/init, for days (Dec. 2026).
+  for (const call of [...apple.find('/signin/init'), ...apple.find('/signin/complete')]) {
+    assert.match(call.headers['X-Apple-Frame-Id'], /^auth-[0-9a-f-]{36}$/);
+    assert.equal(call.headers['X-Apple-Frame-Id'], call.headers['X-Apple-OAuth-State']);
+  }
+});
+
 test('the password itself is never sent to Apple, only the SRP proof', async () => {
   const { client, apple } = createClient({
     '/signin/init': SIGNIN_INIT,

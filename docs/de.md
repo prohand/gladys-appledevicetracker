@@ -311,10 +311,9 @@ bestätigt werden muss. Liegt die Ursache beim Netzwerk oder einem Ausfall bei
 Apple (der Container startete vor dem Netzwerk, Apple antwortet „503“), endet
 die Meldung mit „Nächster Versuch in N Min.“: Die Integration meldet sich nach
 1, 5, 15, 30, 60 und dann alle 120 Minuten von selbst erneut an, und du musst
-nur warten. Ein „503“, das stundenlang anhält, bedeutet meist, dass Apple die
-Anmeldungen des Accounts oder deines Netzwerks begrenzt: Die lange Pause
-zwischen den Versuchen lässt diese Grenze ablaufen, drücke die Schaltflächen
-also nicht immer wieder. Auch ein Neustart des Containers (ein Update, ein
+nur warten. Ein „503“, das tagelang und aus jedem Netzwerk anhält,
+bedeutet meist, dass Apple seine Anmeldung geändert hat: Aktualisiere die
+Integration. Die Schaltflächen immer wieder zu drücken, hilft nicht. Auch ein Neustart des Containers (ein Update, ein
 Reboot) wartet weiter: Er ist kein zusätzlicher Versuch bei Apple. Die Aktion
 **iCloud-Verbindung testen** meldet sich trotzdem sofort an. Ein abgelehntes Passwort oder ein Zwei-Faktor-Code wird nie
 automatisch erneut versucht, damit der Account nicht gesperrt wird.
