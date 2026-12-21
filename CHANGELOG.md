@@ -6,6 +6,14 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A sign-in that Apple refuses with **code -900007** (the bot check of its sign-in page, asked for
+  when the attempts look suspicious) no longer shows a bare "HTTP 400": the Configuration screen
+  explains it and says to wait a few hours before trying once more. The integration does not try
+  to pass that check and never retries it on its own.
+- Other refusals that carry only an Apple code now name it ("HTTP 400, code …").
+
 ## [2.7.5] - 2026-12-21
 
 ### Fixed

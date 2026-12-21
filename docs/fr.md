@@ -317,6 +317,14 @@ même tout de suite. Un mot de passe refusé ou un code de
 double authentification ne sont jamais retentés automatiquement, pour ne pas
 faire verrouiller le compte.
 
+**« Apple demande une vérification de navigateur ... (code -900007) »** : la page
+de connexion d'Apple fait passer une vérification anti-robots, qu'elle exige
+quand elle juge les essais suspects, en général après beaucoup d'essais depuis
+le même réseau. L'intégration n'essaie pas de la passer (il faudrait imiter un
+navigateur) et ne réessaie pas seule, puisque ce sont les essais qui maintiennent
+la vérification. Attendez quelques heures sans essayer, puis utilisez une fois
+**Tester la connexion iCloud**.
+
 **Localiser ne répond plus** : l'intégration continue d'essayer, mais de moins
 en moins souvent (après 1, 2, 4, 8… minutes, jusqu'à 30 minutes ou l'intervalle
 de rafraîchissement), et ne refait jamais plus d'une connexion complète toutes

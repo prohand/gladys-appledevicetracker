@@ -30,6 +30,7 @@ import {
 import { applyHomeHouse, fetchGladysHomeCoordinates } from './src/homeLocation.js';
 import { TrackerFleet } from './src/fleet.js';
 import { TRACKER_HEALTH, TRACKER_STATUS } from './src/tracker.js';
+import { BrowserCheckRequiredError } from './src/icloud/client.js';
 import { normalizeMessage, positionOutputs } from './src/scenes.js';
 import { WIDGET_ACTION, buildDeviceWidget, buildPresenceWidget, widgetTtl } from './src/widgets.js';
 import { localize } from './src/i18n.js';
@@ -92,6 +93,13 @@ const MESSAGES = {
     fr: "C'est le meme que l'identifiant principal : saisissez un autre compte, ou videz ces champs.",
     de: 'Sie ist dieselbe wie die Haupt-Apple-ID: Gib einen anderen Account ein oder leere diese Felder.',
     es: 'Es el mismo que el ID de Apple principal: introduzca otra cuenta o vacíe estos campos.',
+  },
+  // Apple's bot check on its sign-in page (see BrowserCheckRequiredError).
+  browserCheck: {
+    en: 'Apple asks for a web browser check before this sign-in (code -900007), usually after many attempts from your network. The integration does not retry on its own: wait a few hours without trying, then use "Test the iCloud connection" once.',
+    fr: 'Apple demande une verification de navigateur avant cette connexion (code -900007), en general apres beaucoup d\'essais depuis votre reseau. L\'integration ne reessaie pas seule : attendez quelques heures sans essayer, puis utilisez une fois "Tester la connexion iCloud".',
+    de: 'Apple verlangt vor dieser Anmeldung eine Browser-Prüfung (Code -900007), meist nach vielen Versuchen aus deinem Netzwerk. Die Integration versucht es nicht von selbst erneut: Warte ein paar Stunden ohne Versuch und verwende dann einmal „iCloud-Verbindung testen“.',
+    es: 'Apple pide una comprobación de navegador antes de este inicio de sesión (código -900007), normalmente tras muchos intentos desde su red. La integración no reintenta sola: espere unas horas sin intentarlo y use una vez "Probar la conexión con iCloud".',
   },
   signedOut: {
     en: 'Signed out: use "Test the iCloud connection" to sign in again.',
@@ -334,11 +342,13 @@ fleet.onHealth = async (account, code, error) => {
     await setProblem(account, twoFactorMessage(tracker.twoFactorTarget, tracker.twoFactorError));
     return;
   }
-  await setProblem(
-    account,
-    MESSAGES[code === TRACKER_HEALTH.UNREACHABLE ? 'unreachable' : 'stale'],
-    error,
-  );
+  // A session Apple stopped renewing because of its bot check: say so, rather
+  // than "Find My is not answering".
+  const message =
+    error instanceof BrowserCheckRequiredError
+      ? MESSAGES.browserCheck
+      : MESSAGES[code === TRACKER_HEALTH.UNREACHABLE ? 'unreachable' : 'stale'];
+  await setProblem(account, message, error);
 };
 
 /**
@@ -450,8 +460,14 @@ async function initializeAccount(account, previous, { manual }) {
     // An outage (network not up yet, Apple 503) is retried by the tracker on
     // its own: say when, so the user knows there is nothing to do but wait.
     const retryMinutes = tracker.startRetryMinutes;
-    problems[account] = connectionFailedMessage(err, retryMinutes);
-    if (retryMinutes) {
+    problems[account] =
+      err instanceof BrowserCheckRequiredError
+        ? MESSAGES.browserCheck
+        : connectionFailedMessage(err, retryMinutes);
+    if (err instanceof BrowserCheckRequiredError) {
+      // A known refusal, not a crash: its stack says nothing more.
+      logger.warn(aboutAccount(account, problems[account]).en);
+    } else if (retryMinutes) {
       // The tracker has just logged it and armed the retry: one line is enough,
       // the stack of an Apple outage repeated every attempt only buries the
       // rest of the log.

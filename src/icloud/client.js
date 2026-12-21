@@ -89,6 +89,27 @@ export class AuthenticationError extends Error {}
 export class CodeNotSentError extends AuthenticationError {}
 
 /**
+ * Apple refused the start of the sign-in with `-900007` (HTTP 400).
+ *
+ * The sign-in page of Apple runs a bot check (`/appleauth/shld/v2/verify.js`:
+ * canvas and WebGL fingerprints, headless and automation detection) that sets
+ * the `appleauth_shld_bt_ck` cookie. Apple does not ask for it every time: in
+ * December 2026 the same `signin/init` got its 200 without the cookie, then
+ * `-900007` right after a few attempts from the same address, and on every
+ * attempt from an address that had been refused for days. A risk check, then,
+ * that seems to calm down when the attempts stop.
+ *
+ * The integration does not try to pass that check: faking a browser to get
+ * through a security control of Apple is not something it does. An
+ * AuthenticationError, so it is never retried on its own: attempts are what
+ * raise the risk.
+ */
+export class BrowserCheckRequiredError extends AuthenticationError {}
+
+/** The service error code Apple puts in a refusal, as `-900007`. */
+const BROWSER_CHECK_ERROR_CODE = '-900007';
+
+/**
  * Thrown when Apple's sign-in servers answer with a server error (5xx).
  *
  * That is an outage, not a verdict on the account: the caller should try again
@@ -100,6 +121,11 @@ export class ICloudUnavailableError extends Error {}
 /** A 5xx answer: Apple is down or overloaded, the request itself was fine. */
 function isServerError(status) {
   return status >= 500 && status <= 599;
+}
+
+function serviceErrorCode(body) {
+  const serviceError = Array.isArray(body?.serviceErrors) ? body.serviceErrors[0] : null;
+  return serviceError?.code === undefined ? null : String(serviceError.code);
 }
 
 function readErrorMessage(body, status) {
@@ -114,7 +140,10 @@ function readErrorMessage(body, status) {
       return message;
     }
   }
-  return `HTTP ${status}`;
+  // Apple often gives a bare code and no message: "HTTP 400" alone told
+  // nobody which refusal it was.
+  const code = serviceErrorCode(body);
+  return code ? `HTTP ${status}, code ${code}` : `HTTP ${status}`;
 }
 
 /**
@@ -467,6 +496,12 @@ export class ICloudClient {
     if (isServerError(init.status)) {
       throw new ICloudUnavailableError(
         `iCloud sign-in is unavailable: ${readErrorMessage(init.body, init.status)}`,
+      );
+    }
+    if (init.status === 400 && serviceErrorCode(init.body) === BROWSER_CHECK_ERROR_CODE) {
+      throw new BrowserCheckRequiredError(
+        `Apple asks this sign-in for the bot check of its web page (code ${BROWSER_CHECK_ERROR_CODE}), ` +
+          'usually after many attempts from the same network',
       );
     }
     if (init.status !== 200 || !init.body) {
