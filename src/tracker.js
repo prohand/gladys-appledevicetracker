@@ -83,9 +83,8 @@ const FIRST_POLL_COVERS_CREATION_MS = 60_000;
 // integration tries again on its own after these delays — the last one repeats.
 // Without it, nothing was armed and the integration stayed dead until the user
 // pressed "Test the iCloud connection". The delays keep growing up to two
-// hours: Apple's sign-in server also answers 503 for hours when it limits the
-// sign-ins of an account or a network, and a new attempt every 30 min all day
-// (48 sign-ins) does nothing to lift that limit.
+// hours: a 503 that lasts (Apple changing its sign-in, see X-Apple-Frame-Id in
+// the client) is not fixed by a new attempt every 30 min all day.
 const START_RETRY_DELAYS_MS = [1, 5, 15, 30, 60, 120].map((minutes) => minutes * 60 * 1000);
 
 // The retry state is saved in the Gladys config, so a restart of the container

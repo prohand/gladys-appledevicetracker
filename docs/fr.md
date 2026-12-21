@@ -307,10 +307,10 @@ temporairement verrouillé après trop d'essais, ou une session à réapprouver.
 Quand la cause est le réseau ou une panne chez Apple (conteneur démarré avant
 le réseau, Apple qui répond « 503 »), le message se termine par « Nouvel essai
 dans N min » : l'intégration se reconnecte seule après 1, 5, 15, 30, 60, puis
-toutes les 120 minutes, il suffit d'attendre. Un « 503 » qui dure des heures
-vient en général d'Apple qui limite les connexions du compte ou de votre
-réseau : c'est la longue attente entre deux essais qui laisse cette limite
-expirer, évitez donc d'appuyer sur les boutons à répétition. Un redémarrage du conteneur
+toutes les 120 minutes, il suffit d'attendre. Un « 503 » qui dure des jours,
+depuis n'importe quel réseau, signifie en général qu'Apple a changé sa
+connexion : mettez l'intégration à jour. Appuyer sur les boutons à répétition
+n'y change rien. Un redémarrage du conteneur
 (une mise à jour, un reboot) continue aussi d'attendre : ce n'est pas un essai
 de plus chez Apple. L'action **Tester la connexion iCloud** se connecte quand
 même tout de suite. Un mot de passe refusé ou un code de
