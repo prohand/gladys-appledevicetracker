@@ -292,6 +292,13 @@ waiting too: it is not one more attempt at Apple. The **Test the iCloud
 connection** action still signs in at once. A refused password or a two-factor code is
 never retried automatically, to avoid getting the account locked.
 
+**"Apple asks for a web browser check ... (code -900007)"**: the sign-in page of
+Apple runs a bot check, and asks for it when it finds the attempts suspicious,
+usually after many of them from the same network. The integration does not try
+to pass it (that would mean faking a web browser) and does not retry on its
+own, since attempts are what keep the check on. Wait a few hours without trying,
+then use **Test the iCloud connection** once.
+
 **Find My is not answering**: the integration keeps trying, but less and less
 often (after 1, 2, 4, 8… minutes, up to 30 minutes or the refresh interval),
 and never runs more than one full sign-in every 15 minutes when Apple keeps

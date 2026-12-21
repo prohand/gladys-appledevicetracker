@@ -318,6 +318,14 @@ Reboot) wartet weiter: Er ist kein zusätzlicher Versuch bei Apple. Die Aktion
 **iCloud-Verbindung testen** meldet sich trotzdem sofort an. Ein abgelehntes Passwort oder ein Zwei-Faktor-Code wird nie
 automatisch erneut versucht, damit der Account nicht gesperrt wird.
 
+**„Apple verlangt … eine Browser-Prüfung (Code -900007)“**: Die Anmeldeseite von
+Apple führt eine Bot-Prüfung durch und verlangt sie, wenn ihr die Versuche
+verdächtig erscheinen, meist nach vielen Versuchen aus demselben Netzwerk. Die
+Integration versucht nicht, sie zu bestehen (dafür müsste sie einen Browser
+vortäuschen), und versucht es nicht von selbst erneut, denn gerade die Versuche
+halten die Prüfung aufrecht. Warte ein paar Stunden ohne Versuch und verwende
+dann einmal **iCloud-Verbindung testen**.
+
 **„Wo ist?“ antwortet nicht**: Die Integration versucht es weiter, aber immer
 seltener (nach 1, 2, 4, 8 … Minuten, bis zu 30 Minuten oder dem
 Aktualisierungsintervall), und führt nie mehr als eine vollständige Anmeldung

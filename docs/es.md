@@ -310,6 +310,14 @@ también sigue esperando: no es un intento más ante Apple. La acción **Probar 
 conexión con iCloud** sigue iniciando sesión al momento. Una contraseña rechazada o un código de doble factor nunca se
 reintentan automáticamente, para evitar que se bloquee la cuenta.
 
+**"Apple pide una comprobación de navegador ... (código -900007)"**: la página
+de inicio de sesión de Apple hace una comprobación antirrobots, que exige cuando
+considera sospechosos los intentos, normalmente tras muchos desde la misma red.
+La integración no intenta superarla (habría que imitar un navegador) y no
+reintenta sola, ya que son los intentos los que mantienen la comprobación.
+Espere unas horas sin intentarlo y use una vez **Probar la conexión con
+iCloud**.
+
 **Buscar no responde**: la integración sigue intentándolo, pero cada vez con
 menos frecuencia (al cabo de 1, 2, 4, 8… minutos, hasta 30 minutos o el
 intervalo de actualización), y nunca hace más de un inicio de sesión completo

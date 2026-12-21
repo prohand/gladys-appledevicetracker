@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import {
   AuthenticationError,
+  BrowserCheckRequiredError,
   CodeNotSentError,
   ICloudClient,
   ICloudUnavailableError,
@@ -1082,6 +1083,32 @@ test('a 401 on accountLogin still means the saved session expired', async () => 
 
   assert.equal(await client.login(), LOGIN_STATUS.TWO_FACTOR_REQUIRED);
   assert.equal(apple.find('/signin/init').length, 1, 'a full sign-in replaced it');
+});
+
+test("Apple's bot check (-900007) is told apart from a refused password", async () => {
+  const { client, apple } = createClient({
+    '/signin/init': {
+      status: 400,
+      body: { iteration: 0, serviceErrors: [{ code: '-900007', suppressDismissal: false }] },
+    },
+  });
+
+  const err = await client.login().then(
+    () => assert.fail('the sign-in must fail'),
+    (error) => error,
+  );
+  assert.ok(err instanceof BrowserCheckRequiredError);
+  assert.ok(err instanceof AuthenticationError, 'never retried on its own');
+  assert.match(err.message, /-900007/);
+  assert.equal(apple.find('/signin/complete').length, 0);
+});
+
+test('a refusal with a bare service code names that code', async () => {
+  const { client } = createClient({
+    '/signin/init': { status: 400, body: { serviceErrors: [{ code: '-20209' }] } },
+  });
+
+  await assert.rejects(() => client.login(), /HTTP 400, code -20209/);
 });
 
 test('a sign-in endpoint answering 503 is reported as an outage', async () => {
