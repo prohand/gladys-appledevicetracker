@@ -6,6 +6,10 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.7] - 2026-12-22
+
+- Maintenance release, no functional change.
+
 ## [2.7.6] - 2026-12-21
 
 ### Fixed
@@ -305,7 +309,8 @@ First public release.
 - Publish the values of a device as soon as it is created
 - Publish the location features again, and refresh on time
 
-[Unreleased]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.6...HEAD
+[Unreleased]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.7...HEAD
+[2.7.7]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.6...v2.7.7
 [2.7.6]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.5...v2.7.6
 [2.7.5]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.4...v2.7.5
 [2.7.4]: https://github.com/prohand/gladys-appledevicetracker/compare/v2.7.3...v2.7.4
